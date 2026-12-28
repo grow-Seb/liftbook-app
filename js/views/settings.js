@@ -1,0 +1,153 @@
+// First setup, settings, and backup export / import.
+import { app, actions, commit, go, openView, render, replaceState, views } from '../core.js';
+import { html, icon, confirmSheet, openSheet, closeSheet, field, fieldError, toast } from '../ui.js';
+import * as L from '../logic.js';
+import * as store from '../store.js';
+import { putWeight } from './progress.js';
+
+const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const isPhone = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
+let skipInstall = false;
+const TARGETS = [['cal', 'Calories'], ['p', 'Protein (g)'], ['c', 'Carbs (g)'], ['f', 'Fat (g)']];
+
+const importButton = html`<label class="btn quiet file">Import a backup<input type="file" accept=".json,application/json" data-in="importFile"></label>`;
+
+views.setup = () => (isPhone() && !installed() && !skipInstall
+  ? html`<div class="setup"><div class="logo">${icon('today')}</div><h1>Put Liftbook on your Home Screen</h1>
+      <p class="muted">Do this before you set it up. The Home Screen app keeps its own data, separate from Safari.</p>
+      <ol class="card steps"><li>Tap the menu button at the left of Safari's address bar, then <b>Share</b>.</li><li>Tap <b>View More</b>, then <b>Add to Home Screen</b>.</li><li>Keep <b>Open as Web App</b> on, then tap <b>Add</b>.</li><li>Open <b>Liftbook</b> from your Home Screen.</li></ol>
+      <button class="btn quiet" data-act="skipInstall">Use it in Safari anyway</button></div>`
+  : html`<div class="setup"><div class="logo">${icon('today')}</div><h1>Set up your program</h1>
+      <p class="muted">6 weeks, 5 workouts a week. You can change all of this later.</p>
+      <div class="card"><label>Day 1 (Push) is on<input type="date" name="start" value="${L.isoDay()}"></label>
+        <label class="switch"><span>My gym has a sled<small>If not, Day 6 uses treadmill walks</small></span><input type="checkbox" name="sled"></label></div>
+      <div class="card two"><label>Bodyweight (lb)<input name="lb" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="Optional"></label>
+        <label>Weighed on<input type="date" name="wdate" max="${L.isoDay()}" value="${L.isoDay()}"></label></div>
+      <h3>Daily food targets</h3>
+      <div class="card two">${TARGETS.map(([k, label]) => html`<label>${label}<input name="${k}" inputmode="numeric" autocomplete="off" maxlength="5" value="${L.DEFAULT_TARGETS[k]}"></label>`)}</div>
+      <button class="btn" data-act="finishSetup">Load the program</button>${importButton}</div>`);
+
+actions.skipInstall = () => { skipInstall = true; render(); };
+/** Another window may have finished setup already. Opens that data instead of replacing it. */
+async function openExisting() {
+  const { state, problem } = await store.load();
+  if (problem) toast('Saved data could not be read. Close the app fully and open it again.');
+  if (state) {
+    app.state = state;
+    go('today');
+    toast('Your saved data was already here, so it was opened');
+  }
+  return !!(state || problem);
+}
+actions.finishSetup = async () => {
+  const startDate = field('start');
+  const lbText = field('lb').trim();
+  const lb = L.num(lbText);
+  const date = field('wdate');
+  if (!L.isDay(startDate)) return fieldError('start', 'Pick a start date');
+  if (lbText && (!lb || lb > 1500)) return fieldError('lb', 'Enter your weight in lb');
+  if (lbText && (!L.isDay(date) || date > L.isoDay())) return fieldError('wdate', 'Pick today or an earlier date');
+  const targets = {};
+  for (const [k] of TARGETS) {
+    targets[k] = L.num(field(k));
+    if (!Number.isInteger(targets[k])) return fieldError(k, 'Use a whole number');
+  }
+  const st = L.freshState({ startDate, targets, sled: document.querySelector('[name=sled]').checked });
+  if (lb) putWeight(st, date, lb);
+  if (await openExisting()) return;
+  replaceState(st);
+  store.askToKeep();
+  go('today');
+};
+
+/* ---------- settings ---------- */
+actions.settings = () => openView({ type: 'settings' });
+actions.closeSettings = () => { app.ui.view = null; render(); };
+
+views.settings = () => {
+  const { settings: s, exercises } = app.state;
+  const numField = (name, label, value) => html`<label>${label}<input name="${name}" data-in="setting" inputmode="numeric" maxlength="5" autocomplete="off" value="${value}"></label>`;
+  const undo = store.readUndo();
+  return html`<header class="bar"><button class="round" data-act="closeSettings" aria-label="Back">${icon('back')}</button><div class="mid"><b>Settings</b></div><span class="round ghost"></span></header>
+    <h3>Program</h3><div class="card"><label>Start date (day 1)<input type="date" name="startDate" data-in="startDate" value="${s.startDate}"></label>
+      <label class="switch"><span>My gym has a sled<small>Off: ${exercises['treadmill-back'].name} and ${exercises['treadmill-incline'].name}</small></span><input type="checkbox" data-act="toggleSled" ${s.sled ? 'checked' : ''}></label>
+      <button class="btn quiet" data-act="restart">Start again from week 1</button></div>
+    <h3>Rest timer</h3><div class="card"><div class="two">${numField('restMain', 'Main lifts (sec)', s.restMain)}${numField('restOther', 'Everything else (sec)', s.restOther)}</div>
+      <label class="switch"><span>Sound when rest ends<small>Only while Liftbook is open on screen</small></span><input type="checkbox" data-act="toggleSound" ${s.sound ? 'checked' : ''}></label></div>
+    <h3>Daily food targets</h3><div class="card two">${TARGETS.map(([k, label]) => numField(k, label, s.targets[k]))}</div>
+    <h3>Backup</h3><div class="card"><p class="muted">Your data is only on this phone. Deleting the app deletes it, so save a copy to Files or iCloud Drive every week. ${s.lastBackup ? `Last backup: ${L.formatDay(s.lastBackup)}.` : 'No backup yet.'}</p>
+      <button class="btn" data-act="exportBackup">Export a backup</button>${importButton}
+      ${undo && html`<button class="btn quiet" data-act="undoImport">Undo last import</button>`}</div>`;
+};
+actions.toggleSled = () => commit((st) => L.setSled(st, !st.settings.sled));
+actions.toggleSound = () => commit((st) => { st.settings.sound = !st.settings.sound; });
+/** Saves a settings field once it is valid. Returns a message when it is not. */
+export function saveSetting(el) {
+  if (el.name === 'startDate') {
+    if (!L.isDay(el.value)) return 'Pick a start date';
+    Object.assign(app.ui, { week: null, day: null });
+    commit((st) => { st.settings.startDate = el.value; }, false);
+    return null;
+  }
+  const n = L.num(el.value);
+  const isRest = el.name.startsWith('rest');
+  if (!Number.isInteger(n) || (isRest && n > 900)) return isRest ? 'Use 0 to 900 seconds' : 'Use a whole number';
+  commit((st) => { (isRest ? st.settings : st.settings.targets)[el.name] = n; }, false);
+  return null;
+}
+actions.restart = () => openSheet('Start again from week 1', html`<label>New day 1<input type="date" name="newstart" value="${L.isoDay()}"></label>
+  <p class="muted">The check marks reset. Your logged workouts, weights and program changes stay.</p><button class="btn" data-act="doRestart">Start again</button>`);
+actions.doRestart = () => {
+  const d = field('newstart');
+  if (!L.isDay(d)) return fieldError('newstart', 'Pick a start date');
+  closeSheet();
+  Object.assign(app.ui, { week: null, day: null });
+  commit((st) => { st.settings.startDate = d; st.settings.run += 1; }, false);
+  go('today');
+};
+
+/* ---------- backup ---------- */
+actions.exportBackup = async () => {
+  const day = L.isoDay();
+  const name = `liftbook-backup-${day}.json`;
+  const file = new File([JSON.stringify(app.state)], name, { type: 'application/json' });
+  try {
+    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
+    else {
+      const url = URL.createObjectURL(file);
+      Object.assign(document.createElement('a'), { href: url, download: name }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+  } catch (e) {
+    return toast(e.name === 'AbortError' ? 'Backup cancelled' : 'The backup could not be saved. Try again.');
+  }
+  commit((st) => { st.settings.lastBackup = day; });
+  toast('Backup exported');
+};
+export async function importFile(input) {
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return;
+  let next;
+  try { next = L.parseBackup(await file.text()); } catch (e) { return toast(e.message, { act: 'clearToast', label: 'OK' }); }
+  const put = () => {
+    if (app.state && !store.keepUndo(app.state)) return toast('Not enough free space to import safely. Nothing was changed.');
+    replaceState(next);
+    Object.assign(app.ui, { week: null, day: null });
+    go('today');
+    toast('Backup imported');
+  };
+  if (!app.state) return (await openExisting()) ? undefined : put();
+  confirmSheet({ title: 'Replace what is on this phone?', yes: 'Replace with backup',
+    body: `The backup has ${next.sessions.length} workouts and ${next.weighIns.length} weigh-ins. This phone has ${app.state.sessions.length} workouts and ${app.state.weighIns.length} weigh-ins. You can undo this in Settings.` }, put);
+}
+actions.undoImport = () => {
+  const old = store.readUndo();
+  if (!old) return;
+  confirmSheet({ title: 'Undo the last import?', body: 'This brings back what was on this phone before the import. Anything logged since then is replaced.', yes: 'Undo import' }, () => {
+    if (!store.keepUndo(app.state)) return toast('Not enough free space to undo safely. Nothing was changed.');
+    replaceState(old);
+    go('today');
+    toast('Import undone');
+  });
+};
