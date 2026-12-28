@@ -17,8 +17,8 @@ views.setup = () => (isPhone() && !installed() && !skipInstall
       <p class="muted">Do this before you set it up. The Home Screen app keeps its own data, separate from Safari.</p>
       <ol class="card steps"><li>Tap the menu button at the left of Safari's address bar, then <b>Share</b>.</li><li>Tap <b>View More</b>, then <b>Add to Home Screen</b>.</li><li>Keep <b>Open as Web App</b> on, then tap <b>Add</b>.</li><li>Open <b>Liftbook</b> from your Home Screen.</li></ol>
       <button class="btn quiet" data-act="skipInstall">Use it in Safari anyway</button></div>`
-  : html`<div class="setup"><div class="logo">${icon('today')}</div><h1>Set up your program</h1>
-      <p class="muted">6 weeks, 5 workouts a week. You can change all of this later.</p>
+  : html`<div class="setup"><div class="logo">${icon('today')}</div><h1>Set up AMPLIFY</h1>
+      <p class="muted">6 weeks, 5 workouts a week. You can switch to another program or change this later.</p>
       <div class="card"><label>Day 1 (Push) is on<input type="date" name="start" value="${L.isoDay()}"></label>
         <label class="switch"><span>My gym has a sled<small>If not, Day 6 uses treadmill walks</small></span><input type="checkbox" name="sled"></label></div>
       <div class="card two"><label>Bodyweight (lb)<input name="lb" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="Optional"></label>
@@ -68,16 +68,18 @@ views.settings = () => {
   const { settings: s, exercises } = app.state;
   const numField = (name, label, value) => html`<label>${label}<input name="${name}" data-in="setting" inputmode="numeric" maxlength="5" autocomplete="off" value="${value}"></label>`;
   const undo = store.readUndo();
+  const hasSled = JSON.stringify(app.state.program).match(/"(sled-pull|sled-push|treadmill-back|treadmill-incline)"/);
   return html`<header class="bar"><button class="round" data-act="closeSettings" aria-label="Back">${icon('back')}</button><div class="mid"><b>Settings</b></div><span class="round ghost"></span></header>
     <h3>Program</h3><div class="card"><label>Start date (day 1)<input type="date" name="startDate" data-in="startDate" value="${s.startDate}"></label>
-      <label class="switch"><span>My gym has a sled<small>Off: ${exercises['treadmill-back'].name} and ${exercises['treadmill-incline'].name}</small></span><input type="checkbox" data-act="toggleSled" ${s.sled ? 'checked' : ''}></label>
+      <label class="switch"><span>My gym has a sled<small>Off: ${exercises['treadmill-back'].name} and ${exercises['treadmill-incline'].name}${!hasSled && '. Your current program has no sled work'}</small></span><input type="checkbox" data-act="toggleSled" ${s.sled ? 'checked' : ''}></label>
       <button class="btn quiet" data-act="restart">Start again from week 1</button></div>
     <h3>Rest timer</h3><div class="card"><div class="two">${numField('restMain', 'Main lifts (sec)', s.restMain)}${numField('restOther', 'Everything else (sec)', s.restOther)}</div>
       <label class="switch"><span>Sound when rest ends<small>Only while Liftbook is open on screen</small></span><input type="checkbox" data-act="toggleSound" ${s.sound ? 'checked' : ''}></label></div>
     <h3>Daily food targets</h3><div class="card two">${TARGETS.map(([k, label]) => numField(k, label, s.targets[k]))}</div>
     <h3>Backup</h3><div class="card"><p class="muted">Your data is only on this phone. Deleting the app deletes it, so save a copy to Files or iCloud Drive every week. ${s.lastBackup ? `Last backup: ${L.formatDay(s.lastBackup)}.` : 'No backup yet.'}</p>
       <button class="btn" data-act="exportBackup">Export a backup</button>${importButton}
-      ${undo && html`<button class="btn quiet" data-act="undoImport">Undo last import</button>`}</div>`;
+      ${undo && html`<button class="btn quiet" data-act="undoImport">Undo last import</button>`}
+      ${app.state.settings.upgraded && html`<button class="btn quiet" data-act="exportBefore">Save the copy from before the programs update</button>`}</div>`;
 };
 actions.toggleSled = () => commit((st) => L.setSled(st, !st.settings.sled));
 actions.toggleSound = () => commit((st) => { st.settings.sound = !st.settings.sound; });
@@ -107,10 +109,9 @@ actions.doRestart = () => {
 };
 
 /* ---------- backup ---------- */
-actions.exportBackup = async () => {
-  const day = L.isoDay();
-  const name = `liftbook-backup-${day}.json`;
-  const file = new File([JSON.stringify(app.state)], name, { type: 'application/json' });
+/** Hands a file to the share sheet, or downloads it. → false if it was not saved. */
+async function saveFile(name, text) {
+  const file = new File([text], name, { type: 'application/json' });
   try {
     if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
     else {
@@ -119,8 +120,19 @@ actions.exportBackup = async () => {
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     }
   } catch (e) {
-    return toast(e.name === 'AbortError' ? 'Backup cancelled' : 'The backup could not be saved. Try again.');
+    toast(e.name === 'AbortError' ? 'Backup cancelled' : 'The backup could not be saved. Try again.');
+    return false;
   }
+  return true;
+}
+actions.exportBefore = async () => {
+  const raw = await store.readBefore();
+  if (!raw) return toast('That copy is no longer on this phone');
+  if (await saveFile('liftbook-before-programs.json', raw)) toast('Copy exported');
+};
+actions.exportBackup = async () => {
+  const day = L.isoDay();
+  if (!(await saveFile(`liftbook-backup-${day}.json`, JSON.stringify(app.state)))) return;
   commit((st) => { st.settings.lastBackup = day; });
   toast('Backup exported');
 };

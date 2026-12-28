@@ -1,5 +1,6 @@
 // The one place that holds the app's state, saves it and redraws the screen.
 import * as store from './store.js';
+import { activeKey } from './logic.js';
 
 export const app = {
   state: null,
@@ -17,6 +18,8 @@ export function render() {
   const { ui, state } = app;
   // Another window may have removed the workout that is open here.
   if (ui.view?.type === 'workout' && !state.sessions.some((s) => s.id === ui.view.id)) ui.view = null;
+  // Another window may have switched programs: an open day editor belongs to the old one.
+  if (ui.view?.type === 'day' && ui.view.prog !== activeKey(state)) ui.view = null;
   const name = !state ? 'setup' : ui.view?.type ?? ui.tab;
   const place = `${name}:${ui.view?.id ?? ''}`;
   const y = window.scrollY;

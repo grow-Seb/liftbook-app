@@ -34,7 +34,7 @@ function strip(state, week, day, now) {
     })}</div>`;
 }
 
-const isShown = (state, s, week, day) => s.week === week && s.day === day && s.run === state.settings.run;
+const isShown = (state, s, week, day) => s.week === week && s.day === day && s.run === state.settings.run && s.prog === L.activeKey(state);
 
 function hero(state, week, day) {
   const d = state.program.weeks[week].days[day];
@@ -46,7 +46,7 @@ function hero(state, week, day) {
   }
   const mine = active && isShown(state, active, week, day);
   return html`<section class="hero"><div class="art">${icon('today')}</div><div class="body">
-    <small>Day ${day + 1}${done ? ' · Completed' : ''}</small><h2>${d.name}</h2><p>${d.focus}</p>
+    <small>Day ${day + 1}${done ? ' · Completed' : ''}</small><h2>${d.name}</h2>${d.focus && html`<p>${d.focus}</p>`}
     <div class="facts"><span><b>${L.dayItems(d.blocks).length}</b> exercises</span><span><b>${L.setCount(d.blocks)}</b> sets</span>${d.mins > 0 && html`<span><b>${d.mins}</b> min</span>`}</div>
     ${done && !mine
       ? html`<button class="btn" data-act="openSession" data-id="${done.id}">View workout</button><button class="btn quiet" data-act="start">Do it again</button>`
@@ -63,12 +63,12 @@ views.today = () => {
   return html`<header class="top"><div><small>${state.program.name}</small><h1>${now.phase === 'during' && now.week === week && now.day === day ? 'Today' : L.formatDay(L.dateForSlot(state.settings.startDate, week, day))}</h1></div>
       <button class="round" data-act="settings" aria-label="Settings">${icon('gear')}</button></header>
     <div class="weeknav"><button class="round" data-act="moveWeek" data-by="-1" aria-label="Previous week" ${week === 0 ? 'disabled' : ''}>${icon('back')}</button>
-      <b>Week ${week + 1} <span class="muted">of ${weeks}</span></b>
+      <b>Week ${week + 1} <span class="muted">of ${weeks}${state.program.weeks[week].phase ? ` · ${state.program.weeks[week].phase}` : ''}</span></b>
       <button class="round" data-act="moveWeek" data-by="1" aria-label="Next week" ${week === weeks - 1 ? 'disabled' : ''}>${icon('next')}</button></div>
     ${strip(state, week, day, now)}
     ${elsewhere && html`<button class="card notice" data-act="resume"><span class="grow"><b>${active.name} is in progress</b><small>Tap to continue</small></span>${icon('next')}</button>`}
     ${now.phase === 'before' && html`<p class="note">Your program starts ${L.formatDay(state.settings.startDate)}. You can start a workout early if you like.</p>`}
-    ${now.phase === 'after' && html`<div class="card"><b>You reached the end of the 6 weeks</b><p class="muted">Start again with a new date. Your logged weights carry over.</p><button class="btn" data-act="restart">Start again</button></div>`}
+    ${now.phase === 'after' && html`<div class="card"><b>You finished ${state.program.name}</b><p class="muted">Start it again with a new date, or pick another program. Your logged weights carry over.</p><button class="btn" data-act="restart">Start again</button><button class="btn quiet" data-act="programs">See all programs</button></div>`}
     ${hero(state, week, day)}
     ${exerciseList(state, state.program.weeks[week].days[day].blocks)}`;
 };

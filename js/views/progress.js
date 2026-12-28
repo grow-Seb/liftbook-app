@@ -2,6 +2,7 @@
 import { app, actions, commit, inputs, views } from '../core.js';
 import { html, icon, openSheet, closeSheet, field, fieldError } from '../ui.js';
 import * as L from '../logic.js';
+import { programInfo } from '../catalog.js';
 
 const W = 340;
 const H = 150;
@@ -58,7 +59,7 @@ views.progress = () => {
     ${best.length ? html`<div class="card list">${best.map((b) => html`<button class="row" data-act="exercise" data-ex="${b.ex}"><span class="grow"><b>${state.exercises[b.ex].name}</b><small>${L.formatDay(b.date)}</small></span><b>${b.w ? `${L.fmt(b.w)} × ${b.r}` : `${b.r} reps`}</b></button>`)}</div>`
       : html`<p class="card muted">Your heaviest set for each exercise will show here.</p>`}
     <h3>Workouts</h3>
-    ${past.length ? html`<div class="card list">${past.map((s) => html`<button class="row" data-act="openSession" data-id="${s.id}"><span class="grow"><b>${s.name}</b><small>${L.formatDay(s.date)} · Week ${s.week + 1}</small></span><small>${L.sessionProgress(s).done} sets</small>${icon('next')}</button>`)}</div>`
+    ${past.length ? html`<div class="card list">${past.map((s) => html`<button class="row" data-act="openSession" data-id="${s.id}"><span class="grow"><b>${s.name}</b><small>${L.formatDay(s.date)} · ${programInfo(s.prog.split('/')[0])?.name ?? 'Program'}, week ${s.week + 1}</small></span><small>${L.sessionProgress(s).done} sets</small>${icon('next')}</button>`)}</div>`
       : html`<p class="card muted">Finished workouts will show here. You can open and fix them later.</p>`}`;
 };
 actions.allWeighIns = () => openSheet('Weigh-ins', html`<div class="card list">${app.state.weighIns.toReversed().map(weighInRow)}</div>`);

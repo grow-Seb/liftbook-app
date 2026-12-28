@@ -1,9 +1,12 @@
 // Saves the whole state in two places on every change: localStorage (written instantly) and IndexedDB.
 // On open, the newest readable copy wins. If data exists but can't be read, it is never overwritten.
-import { checkState } from './logic.js';
+import { readState } from './logic.js';
 
-const KEY = 'liftbook.state';
-const REV = 'liftbook.rev';
+// Each saved format has its own names, so a window still running an older version can't write over newer data.
+const KEY = 'liftbook.state.v2';
+const REV = 'liftbook.rev.v2';
+const OLD_KEY = 'liftbook.state';
+const OLD_REV = 'liftbook.rev';
 const UNDO = 'liftbook.before-import';
 const DB = 'liftbook';
 let dbPromise = null;
@@ -23,10 +26,10 @@ function openDb() {
   }).catch((e) => { dbPromise = null; throw e; });
   return dbPromise;
 }
-async function dbGet() {
+async function dbGet(key) {
   const db = await openDb();
   return new Promise((resolve, reject) => {
-    const req = db.transaction('kv').objectStore('kv').get(KEY);
+    const req = db.transaction('kv').objectStore('kv').get(key);
     req.onsuccess = () => resolve(req.result ?? null);
     req.onerror = () => reject(req.error);
   });
@@ -46,27 +49,42 @@ export function pickNewest(copies) {
   const good = [];
   for (const raw of copies) {
     if (!raw) continue;
-    try { good.push(checkState(JSON.parse(raw))); } catch { /* the other copy may still be fine */ }
+    try { good.push(readState(raw)); } catch { /* the other copy may still be fine */ }
   }
   return good.sort((a, b) => b.rev - a.rev)[0] ?? null;
 }
 
 /** → { state } | { state: null } on first use | { problem, raw } when saved data can't be read. */
 export async function load() {
+  const now = await read(KEY, REV);
+  if (now.state || now.problem) return now;
+  // Nothing in this format yet: open what an earlier version saved. It is only read, so it stays as it was.
+  return read(OLD_KEY, OLD_REV);
+}
+async function read(key, revKey) {
   let local = null;
   let fromDb = null;
   let failed = false;
-  try { local = localStorage.getItem(KEY); } catch { failed = true; }
-  try { fromDb = await dbGet(); } catch { failed = true; }
+  try { local = localStorage.getItem(key); } catch { failed = true; }
+  try { fromDb = await dbGet(key); } catch { failed = true; }
   const state = pickNewest([local, fromDb]);
-  const stale = state && failed && savedRev() > state.rev;
+  const rev = savedRev(revKey);
+  const stale = state && failed && rev > state.rev;
   if (state && !stale) return { state };
-  if (local || fromDb || failed) return { problem: true, raw: local || fromDb };
+  if (local || fromDb || (failed && (rev || key === OLD_KEY))) return { problem: true, raw: local || fromDb };
   return { state: null };
+}
+/** The untouched data from before the saved format changed. */
+export async function readBefore() {
+  let local = null;
+  try { local = localStorage.getItem(OLD_KEY); } catch { /* the database may still have it */ }
+  const fromDb = await dbGet(OLD_KEY).catch(() => null);
+  const rev = (raw) => { try { return readState(raw).rev; } catch { return -1; } };
+  return fromDb && (!local || rev(fromDb) > rev(local)) ? fromDb : local;
 }
 
 /** The save counter of the latest save made on this phone. */
-export const savedRev = () => { try { return Number(localStorage.getItem(REV) ?? 0); } catch { return 0; } };
+export const savedRev = (key = REV) => { try { return Number(localStorage.getItem(key) ?? 0); } catch { return 0; } };
 
 /** What another window saved, if it is newer than what this one holds. */
 export function newerCopy(rev) {

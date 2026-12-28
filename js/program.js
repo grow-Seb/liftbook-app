@@ -1,4 +1,4 @@
-// The starting program (6 weeks, 7 days) and the exercise catalogue.
+// AMPLIFY, the starting program (6 weeks, 7 days), and its exercises. The other programs are in programs/.
 // Everything here is only a starting point: the app copies it into the saved state, where it can be edited.
 
 /** load: 'weight' needs a weight, 'body' weight is optional, 'none' has no weight. inc: lb to add when going up. */
@@ -57,7 +57,7 @@ function buildWeek(w, sled) {
   const day = (id, name, focus, mins, make) => {
     prefix = id;
     n = 0;
-    return { name, focus, mins, rest: !make, blocks: make ? make() : [] };
+    return { id, name, focus, mins, rest: !make, blocks: make ? make() : [] };
   };
   const pull = sled ? 'sled-pull' : SLED_SWAPS['sled-pull'];
   const push = sled ? 'sled-push' : SLED_SWAPS['sled-push'];
@@ -99,6 +99,8 @@ function buildWeek(w, sled) {
 }
 
 export const buildProgram = (sled = false) => ({
-  name: '6-week program',
+  id: 'amplify',
+  level: 'advanced',
+  name: 'AMPLIFY',
   weeks: Array.from({ length: 6 }, (_, w) => buildWeek(w, sled)),
 });

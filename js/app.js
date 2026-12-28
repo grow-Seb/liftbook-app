@@ -7,6 +7,7 @@ import { tick } from './timer.js';
 import './views/today.js';
 import './views/workout.js';
 import './views/program.js';
+import './views/programs.js';
 import './views/food.js';
 import './views/progress.js';
 import { importFile, saveSetting } from './views/settings.js';
@@ -93,11 +94,12 @@ function offerUpdate() {
   if (!updating || document.getElementById('toast').childElementCount || app.ui.view?.type === 'workout') return;
   toast('A new version is ready', { act: 'update', label: 'Update', stay: true });
 }
-actions.update = () => { updating?.postMessage('update'); };
+let asked = false;
+actions.update = () => { asked = true; updating?.postMessage('update'); };
 async function setUpOffline() {
   if (!('serviceWorker' in navigator)) return;
   const hadOne = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadOne) location.reload(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadOne || asked) location.reload(); });
   const reg = await navigator.serviceWorker.register('sw.js');
   const offer = (worker) => {
     if (!worker || !navigator.serviceWorker.controller) return;

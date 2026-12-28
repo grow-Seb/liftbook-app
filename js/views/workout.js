@@ -11,7 +11,7 @@ const at = (el, st) => {
   const block = session(st).blocks[b];
   return { block, item: block.items[n], set: block.items[n].sets[i], i: +i };
 };
-const lastFor = (s, item) => L.lastTime(app.state, item.ex, s.startedAt, s.id);
+const lastFor = (s, item) => L.lastTime(app.state, item.ex, s.startedAt, s.id, L.nthOf(s.blocks, item));
 const demoUrl = (name) => `https://www.youtube.com/results?search_query=${encodeURIComponent(`${name} exercise form`)}`;
 
 const weightHint = (hint, load) => hint.w || (load === 'body' ? '+0' : 'lb');
@@ -28,7 +28,7 @@ function setRow(item, last, pos, i) {
     <span class="n">${i + 1}</span>
     <span class="last">${old ? (old.w ? `${old.w} × ${old.r}` : `${old.r}${timed ? ' s' : ''}`) : '–'}</span>
     ${load === 'none' ? html`<span class="none">–</span>` : input('w', 'weight in pounds', weightHint(hint, load))}
-    ${input('r', timed ? 'seconds' : 'reps', hint.r || 'max')}
+    ${input('r', timed ? 'seconds' : 'reps', hint.r || L.openTarget(set.t))}
     <button class="tick" data-act="tick" data-b="${pos.b}" data-n="${pos.n}" data-i="${i}" aria-pressed="${set.done}" aria-label="Log set ${i + 1}">${icon('check')}</button>
   </div>`;
 }
@@ -43,6 +43,7 @@ function exerciseBlock(s, item, b, n) {
         <small>${L.describeTargets(item.sets.map((x) => x.t), item.unit)}${item.tempo && ` · Tempo ${item.tempo}`}</small></button>
       <a class="round" href="${demoUrl(e.name)}" target="_blank" rel="noopener noreferrer" aria-label="Find a demo of ${e.name} on YouTube">${icon('play')}</a>
       <button class="round" data-act="exercise" data-ex="${item.ex}" data-b="${b}" data-n="${n}" aria-label="Notes, history and swap for ${e.name}">${icon('more')}</button></div>
+    ${item.gap && html`<p class="gap">${item.gap}</p>`}
     ${TIPS[item.ex] && html`<p class="safety">${TIPS[item.ex]}</p>`}
     ${e.note && html`<p class="usernote">${e.note}</p>`}
     ${tip && open && (tip.kind === 'up'
@@ -142,7 +143,7 @@ actions.tick = (el) => {
 
 actions.goUp = (el) => commit((st) => {
   const { item } = at(el, st);
-  const last = L.lastTime(st, item.ex, session(st).startedAt, session(st).id);
+  const last = L.lastTime(st, item.ex, session(st).startedAt, session(st).id, L.nthOf(session(st).blocks, item));
   const inc = st.exercises[item.ex].inc;
   item.sets.forEach((set, i) => {
     const old = last.sets[i]?.done ? last.sets[i] : last.sets.findLast((x) => x.done);
@@ -218,9 +219,12 @@ actions.doSwap = (el) => {
     const s = session(st);
     const { item } = at(el, st);
     item.ex = L.exerciseId(st, name);
+    delete item.gap;
     item.sets.forEach((x) => { x.w = ''; x.r = ''; });
     if (el.dataset.later) {
-      for (const w of st.program.weeks.slice(s.week)) for (const i of L.dayItems(w.days[s.day].blocks)) if (i.key === item.key) i.ex = item.ex;
+      // Only when this workout still belongs to the active program.
+      const { weeks } = st.program;
+      if (s.prog === L.activeKey(st)) for (const [w, d] of [[s.week, s.day], ...L.laterDays(st.program, s.week, s.day)]) for (const i of L.dayItems(weeks[w].days[d].blocks)) if (i.key === item.key) { i.ex = item.ex; delete i.gap; }
     }
   });
 };
