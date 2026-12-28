@@ -8,27 +8,30 @@ import './views/today.js';
 import './views/workout.js';
 import './views/program.js';
 import './views/programs.js';
-import './views/food.js';
+import { showHour } from './views/food.js';
 import './views/progress.js';
+import './views/logs.js';
 import { importFile, saveSetting } from './views/settings.js';
 
-const TABS = [['today', 'Today'], ['program', 'Program'], ['food', 'Food'], ['progress', 'Progress']];
+const TABS = [['today', 'Training', 'dumbbell'], ['food', 'Nutrition', 'food'], ['progress', 'Progress', 'progress'], ['more', 'More', 'layers']];
 views.tabs = (name) => {
   const el = document.getElementById('tabs');
   el.hidden = !TABS.some(([id]) => id === name);
   document.body.classList.toggle('has-tabs', !el.hidden);
-  el.innerHTML = html`${TABS.map(([id, label]) => html`<button data-act="tab" data-tab="${id}" ${id === name ? html`aria-current="page"` : ''}>${icon(id)}<span>${label}</span></button>`)}`;
+  el.innerHTML = html`${TABS.map(([id, label, ic]) => html`<button data-act="tab" data-tab="${id}" aria-label="${label}" ${id === name ? html`aria-current="page"` : ''}>${icon(ic)}</button>`)}`;
 };
 actions.tab = (el) => {
-  // Tapping Today again goes back to today's date.
-  if (el.dataset.tab === app.ui.tab) Object.assign(app.ui, { week: null, day: null, foodDate: null });
+  // Tapping the open tab again goes back to today's date.
+  if (el.dataset.tab === app.ui.tab && !el.dataset.keep && !app.ui.view) Object.assign(app.ui, { week: null, day: null, foodDate: null });
   go(el.dataset.tab);
+  if (el.dataset.tab === 'food') showHour();
 };
 Object.assign(actions, { closeSheet, confirmYes, clearToast });
 
 const finishEdit = (leaving) => {
   const box = document.activeElement;
   if (box?.dataset?.in === 'set') inputs.saveEdit(box, leaving);
+  if (box?.dataset?.in === 'setting') box.blur();
 };
 // Not "change": the browser skips that event when the number ends up the same as when the box was opened.
 document.addEventListener('focusout', (ev) => { if (ev.target.dataset?.in === 'set') inputs.saveEdit(ev.target); });
@@ -42,11 +45,12 @@ document.addEventListener('click', (ev) => {
 document.addEventListener('input', (ev) => {
   const el = ev.target;
   el.removeAttribute('aria-invalid');
-  if (['set', 'note', 'dayName'].includes(el.dataset.in)) inputs[el.dataset.in](el);
+  if (['set', 'note', 'dayName', 'filter'].includes(el.dataset.in)) inputs[el.dataset.in](el);
 });
 document.addEventListener('change', (ev) => {
   const el = ev.target;
   if (el.dataset.in === 'importFile') importFile(el);
+  if (el.dataset.in === 'foodDate') inputs.foodDate(el);
   if (['setting', 'startDate'].includes(el.dataset.in)) {
     const problem = saveSetting(el);
     if (problem) { el.setAttribute('aria-invalid', 'true'); toast(problem); }

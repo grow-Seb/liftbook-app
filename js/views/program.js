@@ -14,20 +14,20 @@ views.program = () => {
   // A week picked in one program means nothing in the next.
   if (shownProgram !== L.activeKey(state)) { shownWeek = null; shownProgram = L.activeKey(state); }
   const week = shownWeek ?? now.week;
-  return html`<header class="top"><div><small>${weeks.length} weeks · ${levelName(state.program.level)}</small><h1>${state.program.name}</h1></div>
-      <button class="round" data-act="settings" aria-label="Settings">${icon('gear')}</button></header>
-    <button class="card goal" data-act="programs"><span class="grow"><b>All programs</b><small>Choose by goal, see full schedules, or switch</small></span>${icon('next')}</button>
+  return html`<header class="bar"><button class="round" data-act="leaveList" aria-label="Back">${icon('back')}</button><div class="mid"></div><button class="textbtn" data-act="programs">All programs ${icon('next')}</button></header>
+    <div><h1>${state.program.name}</h1><small>${weeks.length} weeks · ${levelName(state.program.level)}</small></div>
     <div class="weeks" role="group" aria-label="Week">${weeks.map((_, i) => html`<button data-act="programWeek" data-week="${i}" class="${i === week ? 'on' : ''}" aria-pressed="${i === week}" aria-label="Week ${i + 1}">${i + 1}</button>`)}</div>
     <p class="note">Week ${week + 1}${weeks[week].phase ? ` (${weeks[week].phase})` : ''} starts ${L.formatDay(L.dateForSlot(state.settings.startDate, week, 0))}. Tap a day to see or change it.</p>
-    <div class="card list">${weeks[week].days.map((d, i) => {
+    <div class="links tall">${weeks[week].days.map((d, i) => {
       const done = L.sessionForSlot(state, week, i);
       const isToday = now.phase === 'during' && now.week === week && now.day === i;
       return html`<button class="row" data-act="editDay" data-week="${week}" data-day="${i}">
-        <span class="thumb ${done ? 'ok' : ''}">${done ? icon('check') : d.rest ? icon('moon') : html`<b>${i + 1}</b>`}</span>
-        <span class="grow"><b>${d.name}</b><small>${isToday ? 'Today' : L.formatDay(L.dateForSlot(state.settings.startDate, week, i))}${d.rest ? '' : ` · ${L.dayItems(d.blocks).length} exercises · ${L.setCount(d.blocks)} sets`}</small></span>
+        <span class="shot ${done ? 'ok' : ''}">${icon(done ? 'check' : d.rest ? 'moon' : 'dumbbell')}</span>
+        <span class="grow"><b>${d.name}</b><small>Day ${i + 1} • ${isToday ? 'Today' : L.formatDay(L.dateForSlot(state.settings.startDate, week, i))}</small>${!d.rest && html`<small>${L.dayItems(d.blocks).length} exercises · ${L.setCount(d.blocks)} sets</small>`}</span>
         ${icon('next')}</button>`;
     })}</div>`;
 };
+actions.program = () => openView({ type: 'program' });
 actions.programWeek = (el) => { shownWeek = +el.dataset.week; render(); };
 
 /* ---------- day editor: works on a draft, saved only by the Save buttons ---------- */
@@ -35,7 +35,7 @@ actions.editDay = (el) => {
   const week = +el.dataset.week;
   const day = +el.dataset.day;
   const d = app.state.program.weeks[week].days[day];
-  openView({ type: 'day', prog: L.activeKey(app.state), id: `${week}-${day}`, week, day, dirty: false, name: d.name, focus: d.focus, mins: d.mins, rest: d.rest,
+  openView({ type: 'day', from: app.ui.view?.type, prog: L.activeKey(app.state), id: `${week}-${day}`, week, day, dirty: false, name: d.name, focus: d.focus, mins: d.mins, rest: d.rest,
     // A flat list is easier to reorder; "joined" means superset with the exercise above.
     items: d.blocks.flatMap((b) => b.items.map((i, n) => ({ ...L.clone(i), joined: n > 0 }))) });
 };
@@ -64,8 +64,10 @@ inputs.dayName = (el) => {
   Object.assign(draft(), { name: el.value, dirty: true });
   if (first) { render(); const f = document.querySelector('#app [name=dayname]'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
 };
+/** Back to wherever the editor was opened from. */
+const leaveEditor = () => { app.ui.view = draft().from === 'program' ? { type: 'program' } : null; render(); };
 actions.leaveDay = () => {
-  const leave = () => { app.ui.view = null; render(); };
+  const leave = () => leaveEditor();
   if (!draft().dirty) return leave();
   confirmSheet({ title: 'Leave without saving?', body: 'Your changes to this day will be lost.', yes: 'Leave', danger: true }, leave);
 };
@@ -134,7 +136,6 @@ actions.saveDay = (el) => {
     }
     L.saveDay(st.program, v.week, v.day, { name: v.name.trim(), focus: v.focus, mins: v.mins, rest: v.rest, blocks }, !!el.dataset.later);
   }, false);
-  app.ui.view = null;
-  render();
+  leaveEditor();
   toast(saved ? 'Program saved' : 'Not saved: your program was switched in another window');
 };

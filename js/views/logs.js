@@ -1,0 +1,59 @@
+// Workout logs, the calendar and the exercise library.
+import { app, actions, inputs, openView, views } from '../core.js';
+import { html, icon } from '../ui.js';
+import * as L from '../logic.js';
+import { programInfo } from '../catalog.js';
+
+const bar = html`<header class="bar"><button class="round" data-act="leaveList" aria-label="Back">${icon('back')}</button></header>`;
+actions.leaveList = () => { app.ui.view = null; actions.tab({ dataset: { tab: app.ui.tab, keep: '1' } }); };
+const search = (placeholder) => html`<label class="search">${icon('search')}<input data-in="filter" type="search" placeholder="${placeholder}" aria-label="${placeholder}" autocomplete="off" enterkeyhint="search" value="${app.ui.view.q ?? ''}"></label>`;
+const matches = (text) => (app.ui.view?.q ?? '').toLowerCase().split(/\s+/).filter(Boolean).every((w) => text.includes(w));
+/** Hides the rows that don't contain what was typed. The view remembers it, so coming back shows the same list. */
+inputs.filter = (el) => {
+  app.ui.view.q = el.value;
+  document.querySelectorAll('#app [data-find]').forEach((row) => { row.hidden = !matches(row.dataset.find); });
+};
+const findable = (text) => html`data-find="${text}" ${matches(text) ? '' : 'hidden'}`;
+const empty = (ic, title, body) => html`<div class="empty">${icon(ic)}<b>${title}</b><p class="muted">${body}</p></div>`;
+
+export const finished = (state) => state.sessions.filter((s) => s.finishedAt).sort((a, b) => b.startedAt - a.startedAt);
+export const sessionRow = (s) => {
+  const program = programInfo(s.prog.split('/')[0])?.name ?? 'Program';
+  return html`<button class="row" data-act="openSession" data-id="${s.id}" ${findable(`${s.name} ${program} ${L.formatDay(s.date)}`.toLowerCase())}><span class="grow"><b>${s.name}</b><small>${L.formatDay(s.date)} · ${program}, week ${s.week + 1}</small></span><small>${L.sessionProgress(s).done} sets</small>${icon('next')}</button>`;
+};
+actions.logs = () => openView({ type: 'logs' });
+views.logs = () => {
+  const past = finished(app.state);
+  return html`${bar}<h2>Workout logs</h2>${search('Search')}
+    ${past.length ? html`<div class="card list">${past.map(sessionRow)}</div>` : empty('calendar', 'No history yet', 'Your workouts will show here once you finish one.')}`;
+};
+
+actions.library = () => openView({ type: 'library' });
+views.library = () => {
+  const all = Object.entries(app.state.exercises).sort(([, a], [, b]) => a.name.localeCompare(b.name));
+  return html`${bar}<h2>Exercise library</h2>${search('Search exercises')}
+    <div class="links">${all.map(([id, e]) => html`<button class="row" data-act="exercise" data-ex="${id}" ${findable(e.name.toLowerCase())}><span class="shot small">${icon('dumbbell')}</span><span class="grow"><b>${e.name}</b></span>${icon('next')}</button>`)}</div>`;
+};
+
+/** Every month the active program touches. Green: done. White: planned. Orange: missed. */
+actions.calendar = () => openView({ type: 'calendar' });
+views.calendar = () => {
+  const { state } = app;
+  const today = L.isoDay();
+  const marks = new Map();
+  state.program.weeks.forEach((w, wi) => w.days.forEach((d, di) => {
+    const date = L.dateForSlot(state.settings.startDate, wi, di);
+    if (!d.rest && !L.sessionForSlot(state, wi, di)) marks.set(date, date < today ? 'missed' : 'planned');
+  }));
+  finished(state).forEach((s) => marks.set(s.date, 'done'));
+  const last = L.dateForSlot(state.settings.startDate, state.program.weeks.length - 1, 6);
+  const months = [];
+  for (let m = `${(state.settings.startDate < today ? state.settings.startDate : today).slice(0, 7)}-01`; m <= (last > today ? last : today); m = `${L.addDays(m, 32).slice(0, 7)}-01`) months.push(m);
+  return html`${bar}<h2>Calendar</h2>${months.map((m) => {
+    const first = L.addDays(m, -((new Date(`${m}T12:00`).getDay() + 6) % 7));
+    const length = Math.ceil((L.daysBetween(first, L.addDays(m, 27)) + 1) / 7);
+    const cells = Array.from({ length: 6 * 7 }, (_, i) => L.addDays(first, i)).slice(0, (length + 2) * 7).filter((d, i, a) => a.slice(i - (i % 7), i - (i % 7) + 7).some((x) => x.startsWith(m.slice(0, 7))));
+    return html`<section class="month"><h3>${L.formatDay(m, { month: 'long', year: 'numeric' })}</h3><div class="grid7">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => html`<small>${d}</small>`)}
+      ${cells.map((d) => { const mine = d.startsWith(m.slice(0, 7)); const mark = mine && marks.get(d); return html`<span class="${mine ? '' : 'out'} ${mine && d === today ? 'today' : ''} ${mark || ''}" ${mark && html`aria-label="${L.formatDay(d)}, ${mark}"`}>${+d.slice(8)}<i></i></span>`; })}</div></section>`;
+  })}<p class="legend"><span class="done"><i></i>Completed</span><span class="planned"><i></i>Scheduled</span><span class="missed"><i></i>Missed</span></p>`;
+};

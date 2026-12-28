@@ -1,5 +1,5 @@
 // The workout screen: log sets, see last time's numbers, supersets and rest timer.
-import { app, actions, commit, go, inputs, views } from '../core.js';
+import { app, actions, commit, go, inputs, openView, views } from '../core.js';
 import { html, icon, openSheet, closeSheet, confirmSheet, toast, field, fieldError } from '../ui.js';
 import * as L from '../logic.js';
 import { TIPS } from '../program.js';
@@ -129,7 +129,8 @@ actions.tick = (el) => {
   if (document.activeElement?.matches('input')) document.activeElement.blur();
   commit((st) => {
     const now = at(el, st);
-    Object.assign(now.set, { w, r, done: true, at: Date.now() });
+    // Correcting a finished workout must not change how long it took.
+    Object.assign(now.set, { w, r, done: true, at: s.finishedAt ? set.at ?? s.startedAt : Date.now() });
     if (s.finishedAt) return;
     const next = L.nextInRound(now.block, i);
     const { done, total } = L.sessionProgress(session(st));
@@ -153,7 +154,12 @@ actions.goUp = (el) => commit((st) => {
 actions.addSet = (el) => commit((st) => { const { item } = at(el, st); item.sets.push({ t: item.sets.at(-1).t, w: '', r: '', done: false }); });
 actions.dropSet = (el) => commit((st) => { at(el, st).item.sets.pop(); });
 
-actions.leaveWorkout = () => go(app.ui.tab);
+actions.leaveWorkout = () => {
+  const from = app.ui.view?.from; // another window may have closed this workout already
+  if (!from) return go(app.ui.tab);
+  openView(from);
+  window.scrollTo(0, from.y);
+};
 actions.finish = () => {
   const { done, total } = L.sessionProgress(session());
   if (!done) return actions.discard();
@@ -161,7 +167,7 @@ actions.finish = () => {
     commit((st) => { session(st).finishedAt = Date.now(); st.activeId = null; st.timer = null; }, false);
     const s = session();
     go('today');
-    openSheet('Workout saved', html`<div class="tiles"><div><b>${L.clock((s.finishedAt - s.startedAt) / 1000)}</b><small>Time</small></div>
+    openSheet('Workout saved', html`<div class="tiles"><div><b>${L.clock(L.trainedMs(s) / 1000)}</b><small>Time</small></div>
       <div><b>${done}</b><small>Sets</small></div><div><b>${L.fmt(L.sessionVolume(s))}</b><small>lb lifted</small></div></div>
       <button class="btn" data-act="closeSheet">Done</button>`);
   };
@@ -173,7 +179,7 @@ const remove = (id) => {
     st.sessions = st.sessions.filter((s) => s.id !== id);
     if (st.activeId === id) Object.assign(st, { activeId: null, timer: null });
   }, false);
-  go(app.ui.tab);
+  actions.leaveWorkout();
 };
 actions.discard = () => {
   const { done } = L.sessionProgress(session());

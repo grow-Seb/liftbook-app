@@ -24,7 +24,7 @@ export function render() {
   const place = `${name}:${ui.view?.id ?? ''}`;
   const y = window.scrollY;
   app$().innerHTML = views[name]();
-  app$().className = `v-${name}`;
+  app$().className = `v-${name}${place === lastPlace ? '' : ' new'}`;
   window.scrollTo(0, place === lastPlace ? y : 0);
   lastPlace = place;
   views.tabs(name);

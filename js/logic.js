@@ -207,6 +207,12 @@ export const sessionProgress = (s) => {
   const sets = dayItems(s.blocks).flatMap((i) => i.sets);
   return { done: sets.filter((x) => x.done).length, total: sets.length };
 };
+/** How long a workout took. One left open for days counts until 15 minutes after its last set. */
+export function trainedMs(session) {
+  const last = Math.max(0, ...dayItems(session.blocks).flatMap((it) => it.sets.map((x) => (x.done && x.at) || 0)));
+  const end = last ? Math.min(session.finishedAt, last + 15 * 60000) : session.finishedAt;
+  return Math.max(0, end - session.startedAt);
+}
 export const sessionVolume = (s) => dayItems(s.blocks).filter((i) => i.unit !== 'sec').flatMap(doneSets)
   .reduce((v, x) => v + (num(x.w) ?? 0) * (num(x.r) ?? 0), 0);
 export const sessionForSlot = (state, week, day) =>
@@ -330,7 +336,7 @@ export function checkState(s) {
   must(s.timer === null || (isObj(s.timer) && amount(s.timer.end) && amount(s.timer.total) && text(s.timer.label)), 'the timer is damaged');
   must(Array.isArray(s.weighIns) && s.weighIns.every((x) => isObj(x) && isDay(x.date) && amount(x.lb)), 'weigh-ins are damaged');
   const foodOk = (x) => isObj(x) && text(x.id) && text(x.name) && ['cal', 'p', 'c', 'f'].every((k) => amount(x[k]));
-  must(Array.isArray(s.meals) && s.meals.every(foodOk) && Array.isArray(s.foods) && s.foods.every((x) => foodOk(x) && isDay(x.date)), 'food is damaged');
+  must(Array.isArray(s.meals) && s.meals.every(foodOk) && Array.isArray(s.foods) && s.foods.every((x) => foodOk(x) && isDay(x.date) && (x.hour === undefined || (Number.isInteger(x.hour) && x.hour >= 0 && x.hour < 24))), 'food is damaged');
   return s;
 }
 export function parseBackup(raw) {
