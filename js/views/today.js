@@ -3,6 +3,7 @@ import { app, actions, commit, openView, render, views } from '../core.js';
 import { html, icon, confirmSheet, openMenu, closeSheet } from '../ui.js';
 import * as L from '../logic.js';
 import { levelName } from '../catalog.js';
+import { shot } from '../pictures.js';
 
 /** The day being looked at: whatever was tapped in the week strip, otherwise today. */
 export function shownSlot() {
@@ -24,7 +25,7 @@ export function seriesList(blocks, exercises, more = null) {
     const many = b.items.length > 1;
     const kind = b.items.length > 2 ? 'triset' : 'superset';
     return html`<section class="series ${many ? kind : ''}"><header><span>${many ? b.items.map((_, n) => `${letter}${n + 1}`).join('/') : letter} series</span>${many && html`<b>${kind}</b>`}</header>
-      ${b.items.map((i, n) => html`<div class="exrow"><span class="shot">${icon('play')}</span>
+      ${b.items.map((i, n) => html`<div class="exrow">${more ? html`<button data-act="exercise" data-ex="${i.ex}" aria-label="Picture and details of ${exercises[i.ex].name}">${shot(i.ex)}</button>` : shot(i.ex)}
         <div class="grow"><b>${many && html`<i>${letter}${n + 1}</i>`}${exercises[i.ex].name}</b>
           <span class="reps">${i.unit === 'sec' ? 'Time' : 'Reps'}: ${i.sets.map((t) => html`<span>${shortTarget(t, i.unit)}</span>`)}</span>
           ${i.tempo && html`<span class="tempo">Tempo: ${i.tempo}</span>`}${i.gap && html`<small class="gap">${i.gap}</small>`}</div>${more?.(i)}</div>`)}</section>`;

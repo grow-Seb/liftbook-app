@@ -4,6 +4,7 @@ import * as store from './store.js';
 import { html, icon, closeSheet, confirmYes, clearToast, toast } from './ui.js';
 import { isoDay } from './logic.js';
 import { tick } from './timer.js';
+import { loadPhotos } from './pictures.js';
 import './views/today.js';
 import './views/workout.js';
 import './views/program.js';
@@ -50,6 +51,7 @@ document.addEventListener('input', (ev) => {
 document.addEventListener('change', (ev) => {
   const el = ev.target;
   if (el.dataset.in === 'importFile') importFile(el);
+  if (el.dataset.in === 'photo') inputs.photo(el);
   if (el.dataset.in === 'foodDate') inputs.foodDate(el);
   if (['setting', 'startDate'].includes(el.dataset.in)) {
     const problem = saveSetting(el);
@@ -136,6 +138,7 @@ else {
   // Closed in the middle of a workout: go straight back to it.
   if (state?.activeId) app.ui.view = { type: 'workout', id: state.activeId };
   render();
+  loadPhotos().catch(() => { /* no photos: the drawings still show */ });
   setInterval(() => { tick(); keepAwake(); offerUpdate(); }, 250);
   if (state) store.askToKeep();
 }

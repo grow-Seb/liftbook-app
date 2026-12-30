@@ -1,0 +1,8 @@
+Exercise drawings
+
+By Everkinetic (Greg Priday and contributors), http://everkinetic.com
+Source: https://github.com/everkinetic/data, commit 446bb9a3d0c3beb6b84f7c9d77dfc8af707a2ab6
+License: Creative Commons Attribution-ShareAlike 4.0 International, https://creativecommons.org/licenses/by-sa/4.0/
+
+Changes made for Liftbook: both positions of each lift were put side by side in one picture, resized, drawn with thicker lines, and turned into white lines on a clear background.
+The changed drawings in this folder are shared under the same license. Each file name is the drawing's number in the source.

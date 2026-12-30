@@ -3,6 +3,7 @@ import { app, actions, inputs, openView, views } from '../core.js';
 import { html, icon } from '../ui.js';
 import * as L from '../logic.js';
 import { programInfo } from '../catalog.js';
+import { shot } from '../pictures.js';
 
 const bar = html`<header class="bar"><button class="round" data-act="leaveList" aria-label="Back">${icon('back')}</button></header>`;
 actions.leaveList = () => { app.ui.view = null; actions.tab({ dataset: { tab: app.ui.tab, keep: '1' } }); };
@@ -32,7 +33,7 @@ actions.library = () => openView({ type: 'library' });
 views.library = () => {
   const all = Object.entries(app.state.exercises).sort(([, a], [, b]) => a.name.localeCompare(b.name));
   return html`${bar}<h2>Exercise library</h2>${search('Search exercises')}
-    <div class="links">${all.map(([id, e]) => html`<button class="row" data-act="exercise" data-ex="${id}" ${findable(e.name.toLowerCase())}><span class="shot small">${icon('dumbbell')}</span><span class="grow"><b>${e.name}</b></span>${icon('next')}</button>`)}</div>`;
+    <div class="links">${all.map(([id, e]) => html`<button class="row" data-act="exercise" data-ex="${id}" ${findable(e.name.toLowerCase())}>${shot(id, 'small')}<span class="grow"><b>${e.name}</b></span>${icon('next')}</button>`)}</div>`;
 };
 
 /** Every month the active program touches. Green: done. White: planned. Orange: missed. */

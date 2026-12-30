@@ -93,6 +93,9 @@ button:disabled { opacity: .3; cursor: default; }
 .exrow .grow > b { font-size: 15.5px; line-height: 1.25; } .exrow i { font-style: normal; font-size: 12px; margin-right: 6px; color: var(--orange); } .triset header b, .triset .exrow i { color: var(--purple); }
 .reps { font-size: 13px; font-weight: 500; } .reps span { margin-left: 9px; } .tempo { font-size: 13px; color: var(--muted); }
 .shot { width: 62px; height: 83px; border-radius: 8px; flex: none; display: grid; place-items: center; background: radial-gradient(120% 90% at 70% 0%, #45454a, #1d1d1f 70%); } .shot .i { width: 17px; height: 17px; }
+.shot { overflow: hidden; } .shot.drawn { background: #29292c no-repeat 0 50% / 200% auto; } .shot img { width: 100%; height: 100%; object-fit: cover; } .shot .i-dumbbell { width: 24px; height: 24px; color: #ffffff70; }
+.panel figure { margin: 0; display: grid; gap: 8px; } .panel figure img { width: 100%; aspect-ratio: 2; border-radius: 10px; background: #0f0f10; } .panel figcaption { font-size: 13px; color: var(--muted); } .bigphoto { display: block; max-width: 100%; max-height: 46vh; margin: 0 auto; border-radius: 10px; }
+.credit { display: grid; justify-items: center; gap: 30px; padding: 14px 0; font-size: 12px; color: var(--muted); text-align: center; } .credit a { position: relative; color: inherit; } .credit a::after { content: ''; position: absolute; inset: -15px -4px; }
 .shot.small { width: 46px; height: 46px; } .shot.small .i { color: #ffffff70; width: 24px; height: 24px; }
 .nested { padding: 8px 0 12px; display: grid; gap: 14px; } .nested .shot { display: none; }
 
@@ -148,6 +151,7 @@ button:disabled { opacity: .3; cursor: default; }
 .super .ss { padding: 0; margin-bottom: -10px; }
 .ex { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
 .exhead { display: flex; gap: 8px; align-items: center; }
+@media (max-width: 359px) { .exhead .round:last-child { display: none; } } /* the picture and the name open the same sheet */
 .name { min-height: 44px; align-content: center; font-size: 17px; line-height: 1.25; }
 .safety, .usernote { font-size: 14px; background: var(--card2); border-radius: 12px; padding: 10px 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .safety { color: var(--orange); }

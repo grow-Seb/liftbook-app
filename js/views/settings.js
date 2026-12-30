@@ -76,7 +76,8 @@ views.more = () => {
     <div class="who"><span class="logo">${icon('dumbbell')}</span><div class="grow"><small>Everything stays on this phone</small><b>Liftbook</b></div></div>
     <h4>Training</h4><div class="card list tight">${moreRow('programs', 'list', 'All programs')}${moreRow('settings', 'schedule', 'Program settings', program.name, 'program')}${moreRow('settings', 'bell', 'Rest timer', `${s.restMain} / ${s.restOther} sec`, 'timer')}${moreRow('calendar', 'calendar', 'Calendar')}</div>
     <h4>Nutrition</h4><div class="card list tight">${moreRow('nutrition', 'target', 'Daily targets', `${L.fmt(s.targets.cal)} cal`)}</div>
-    <h4>Your data</h4><div class="card list tight">${moreRow('settings', 'save', 'Backup', s.lastBackup ? L.formatDay(s.lastBackup, { month: 'short', day: 'numeric' }) : 'No backup yet', 'backup')}</div>`;
+    <h4>Your data</h4><div class="card list tight">${moreRow('settings', 'save', 'Backup', s.lastBackup ? L.formatDay(s.lastBackup, { month: 'short', day: 'numeric' }) : 'No backup yet', 'backup')}</div>
+    <p class="credit"><span>Exercise drawings by <a href="https://github.com/everkinetic/data" target="_blank" rel="noopener noreferrer">Everkinetic</a>, changed to white lines</span><a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a></p>`;
 };
 actions.settings = (el) => openView({ type: 'settings', id: el.dataset.part, part: el.dataset.part });
 
@@ -96,7 +97,7 @@ const PARTS = {
   }],
   backup: ['Backup', () => {
     const { settings: s } = app.state;
-    return html`<p class="muted">Your data is only on this phone. Deleting the app deletes it, so save a copy to Files or iCloud Drive every week. ${s.lastBackup ? `Last backup: ${L.formatDay(s.lastBackup)}.` : 'No backup yet.'}</p>
+    return html`<p class="muted">Your data is only on this phone. Deleting the app deletes it, so save a copy to Files or iCloud Drive every week. Exercise photos you added are not in the backup. ${s.lastBackup ? `Last backup: ${L.formatDay(s.lastBackup)}.` : 'No backup yet.'}</p>
       <button class="btn" data-act="exportBackup">Export a backup</button>${importButton}
       ${store.readUndo() && html`<button class="btn quiet" data-act="undoImport">Undo last import</button>`}
       ${s.upgraded && html`<button class="btn quiet" data-act="exportBefore">Save the copy from before the programs update</button>`}`;
