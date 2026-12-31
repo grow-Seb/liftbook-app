@@ -1,9 +1,11 @@
 // Workout logs, the calendar and the exercise library.
-import { app, actions, inputs, openView, views } from '../core.js';
-import { html, icon } from '../ui.js';
+import { app, actions, inputs, openView, render, views } from '../core.js';
+import { html, icon, openSheet } from '../ui.js';
 import * as L from '../logic.js';
 import { programInfo } from '../catalog.js';
 import { shot } from '../pictures.js';
+import { GUIDE } from '../guide.js';
+import { MUSCLES, muscleIcon } from '../muscles.js';
 
 const bar = html`<header class="bar"><button class="round" data-act="leaveList" aria-label="Back">${icon('back')}</button></header>`;
 actions.leaveList = () => { app.ui.view = null; actions.tab({ dataset: { tab: app.ui.tab, keep: '1' } }); };
@@ -29,12 +31,43 @@ views.logs = () => {
     ${past.length ? html`<div class="card list">${past.map(sessionRow)}</div>` : empty('calendar', 'No history yet', 'Your workouts will show here once you finish one.')}`;
 };
 
-actions.library = () => openView({ type: 'library' });
+actions.library = () => openView({ type: 'library', muscles: [] });
+/** The library's exercises that train any of the picked muscles. */
+function picked() {
+  const { muscles } = app.ui.view;
+  const trains = (id) => { const g = GUIDE.get(id); return !!g && [...g.primary, ...g.secondary].some((m) => muscles.includes(m)); };
+  return Object.entries(app.state.exercises).filter(([id]) => !muscles.length || trains(id)).sort(([, a], [, b]) => a.name.localeCompare(b.name));
+}
 views.library = () => {
-  const all = Object.entries(app.state.exercises).sort(([, a], [, b]) => a.name.localeCompare(b.name));
-  return html`${bar}<h2>Exercise library</h2>${search('Search exercises')}
-    <div class="links">${all.map(([id, e]) => html`<button class="row" data-act="exercise" data-ex="${id}" ${findable(e.name.toLowerCase())}>${shot(id, 'small')}<span class="grow"><b>${e.name}</b></span>${icon('next')}</button>`)}</div>`;
+  const { muscles } = app.ui.view;
+  return html`${bar}<h2>Exercise library</h2><div class="finder">${search('Search exercises')}<button class="round ${muscles.length ? 'solid' : ''}" data-act="muscleFilter" aria-label="Filter by muscle">${icon('filter')}</button></div>
+    ${muscles.length > 0 && html`<div class="title"><small>${muscles.join(', ')}</small><button class="textbtn" data-act="clearMuscles">Clear</button></div>`}
+    <div class="links">${picked().map(([id, e]) => html`<button class="row" data-act="exercise" data-ex="${id}" ${findable(e.name.toLowerCase())}>${shot(id, 'small')}<span class="grow"><b>${e.name}</b></span>${icon('next')}</button>`)}</div>`;
 };
+const results = () => { const n = picked().filter(([, e]) => matches(e.name.toLowerCase())).length; return `Show ${n} exercise${n === 1 ? '' : 's'}`; };
+actions.muscleFilter = () => {
+  const { muscles } = app.ui.view;
+  openSheet('Filter by muscle', html`<label class="search">${icon('search')}<input data-in="findMuscle" type="search" placeholder="Search muscles" aria-label="Search muscles" autocomplete="off" enterkeyhint="search"></label>
+    <div class="title"><small id="pickedCount">${muscles.length} selected</small><button class="textbtn" data-act="clearMuscles">Clear all</button></div>
+    <div class="card list mlist">${MUSCLES.map((m) => html`<button class="row" data-act="pickMuscle" data-muscle="${m}" aria-pressed="${muscles.includes(m)}">${muscleIcon(m)}<span class="grow">${m}</span>${icon('check')}</button>`)}</div>
+    <div class="savebar"><button class="btn" data-act="closeSheet" id="showResults">${results()}</button></div>`);
+};
+inputs.findMuscle = (el) => document.querySelectorAll('.mlist .row').forEach((r) => { r.hidden = !r.dataset.muscle.toLowerCase().includes(el.value.trim().toLowerCase()); });
+/** Applies at once: the list behind the sheet changes with every tap. */
+function setMuscles(list) {
+  app.ui.view.muscles = list;
+  render();
+  if (!document.querySelector('.mlist')) return;
+  document.querySelectorAll('.mlist .row').forEach((r) => r.setAttribute('aria-pressed', list.includes(r.dataset.muscle)));
+  document.getElementById('pickedCount').textContent = `${list.length} selected`;
+  document.getElementById('showResults').textContent = results();
+}
+actions.pickMuscle = (el) => {
+  const { muscles } = app.ui.view;
+  const m = el.dataset.muscle;
+  setMuscles(muscles.includes(m) ? muscles.filter((x) => x !== m) : [...muscles, m]);
+};
+actions.clearMuscles = () => setMuscles([]);
 
 /** Every month the active program touches. Green: done. White: planned. Orange: missed. */
 actions.calendar = () => openView({ type: 'calendar' });

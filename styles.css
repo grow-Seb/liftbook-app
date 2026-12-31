@@ -24,6 +24,8 @@ small, .muted { color: var(--muted); }
 small { font-size: 12px; }
 b { font-weight: 600; }
 button, input, select, textarea { font: inherit; color: inherit; }
+/* iPhones only send taps on these when they look tappable. */
+[data-act] { cursor: pointer; }
 button { background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; touch-action: manipulation; }
 button:active:not(:disabled), a:active { opacity: .65; }
 button:disabled { opacity: .3; cursor: default; }
@@ -90,7 +92,7 @@ button:disabled { opacity: .3; cursor: default; }
 .series { padding: 0 0 14px; border-bottom: 1px solid var(--line); } .series:last-of-type { border: 0; }
 .series header { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: 500; color: #c9c9ce; margin-bottom: 10px; } .series header span { text-transform: uppercase; } .series header b { color: var(--orange); text-transform: capitalize; }
 .exrow { display: flex; align-items: center; gap: 10px; } .exrow + .exrow { margin-top: 13px; } .exrow .grow { gap: 5px; }
-.exrow .grow > b { font-size: 15.5px; line-height: 1.25; } .exrow i { font-style: normal; font-size: 12px; margin-right: 6px; color: var(--orange); } .triset header b, .triset .exrow i { color: var(--purple); }
+.exrow .grow > button { position: relative; } .exrow .grow > button::after { content: ''; position: absolute; inset: -13px 0; } .exrow .grow b { font-size: 15.5px; line-height: 1.25; } .exrow i { font-style: normal; font-size: 12px; margin-right: 6px; color: var(--orange); } .triset header b, .triset .exrow i { color: var(--purple); }
 .reps { font-size: 13px; font-weight: 500; } .reps span { margin-left: 9px; } .tempo { font-size: 13px; color: var(--muted); }
 .shot { width: 62px; height: 83px; border-radius: 8px; flex: none; display: grid; place-items: center; background: radial-gradient(120% 90% at 70% 0%, #45454a, #1d1d1f 70%); } .shot .i { width: 17px; height: 17px; }
 .shot { overflow: hidden; } .shot.drawn { background: #29292c no-repeat 0 50% / 200% auto; } .shot img { width: 100%; height: 100%; object-fit: cover; } .shot .i-dumbbell { width: 24px; height: 24px; color: #ffffff70; }
@@ -237,6 +239,16 @@ input[type=date] { text-align: left; } input::-webkit-date-and-time-value { text
 #warning { position: sticky; top: 0; z-index: 25; background: var(--red); color: #000; padding: calc(var(--top) + 10px) 16px 10px; font-weight: 600; }
 .setup { display: grid; gap: 16px; padding-top: 24px; } .logo { width: 72px; height: 72px; border-radius: 20px; background: var(--card2); display: grid; place-items: center; } .logo .i { width: 40px; height: 40px; }
 .steps { margin: 0; padding-left: 36px; }
+.v-exercise { padding-top: 0 !important; } body:has(.v-exercise)::before { display: none; }
+.xart { position: sticky; top: 0; height: min(124vw, 645px); margin: 0 -16px; overflow: hidden; display: grid; place-items: center; background: radial-gradient(120% 90% at 70% 0%, #3a3a3f, #161618 70%); } .xart > .i { width: 130px; height: 130px; stroke-width: 1.2 !important; color: #ffffff45; transform: rotate(-18deg); }
+.xart::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#0b0b0bb0, transparent 24%, transparent 56%, var(--bg) 97%); } .xart.photo img { width: 100%; height: 100%; object-fit: cover; } .xart.drawn img { width: 100%; } .xart small { position: absolute; z-index: 1; right: 16px; bottom: 96px; padding: 4px 9px; border-radius: 10px; background: #000a; color: #d5d5d9; } .xart.drawn small { left: 16px; right: auto; max-width: calc(100% - 32px); bottom: 84px; }
+.xbar { position: fixed; z-index: 7; top: 0; left: 50%; transform: translateX(-50%); width: min(100%, 520px); display: flex; align-items: center; gap: 8px; padding: calc(var(--top) + 12px) 16px 22px; background: linear-gradient(#0b0b0bcc, transparent); pointer-events: none; } .xbar > * { pointer-events: auto; } .xbar span { flex: 1; } .xbar .round, .glass { background: #2a2a2cd9; border: 1px solid #47474a; }
+.glass { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border-radius: 22px; font-size: 14px; font-weight: 500; } .glass .i { width: 18px; height: 18px; } .xbar .i-play { width: 18px; height: 18px; }
+.xbody { position: relative; z-index: 1; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin: -92px -16px 0; padding: 14px 16px 0; background: linear-gradient(transparent, var(--bg) 92px); } .xbody h1 { font-size: 21px; } .xbody h3 { font-size: 15px; margin: 4px 0 0; }
+.muscles { display: flex; gap: 5px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none; } .muscles > div { flex: none; width: 66px; display: grid; justify-items: center; align-content: start; gap: 2px; text-align: center; } .muscles b { font-size: 11px; margin-top: 5px; white-space: nowrap; } .muscles small { font-size: 10px; } .muscles > i { flex: none; width: 1px; height: 52px; background: #3a3a3d; margin: 0 3px; }
+.muscle { width: 58px; height: 58px; flex: none; border: 1px solid #55555a; border-radius: 9px; background: #0b0b0b; fill: #1c1c1e; } .muscle .part { fill: #46464b; stroke: #0f0f10; stroke-width: .8; } .muscle .lit { fill: #d2f21c; stroke: #0f0f10; stroke-width: .8; }
+.rule { display: flex; align-items: center; gap: 14px; color: var(--muted); font-weight: 500; margin-top: 8px; } .rule::before, .rule::after { content: ''; flex: 1; height: 1px; background: #2e2e31; } .how { margin: 0 0 8px; padding-left: 24px; display: grid; gap: 10px; color: #a9a9ae; } .how li { padding-left: 4px; }
+.finder { display: flex; gap: 8px; } .finder .search { flex: 1; } .mlist .muscle { width: 34px; height: 34px; border: 0; border-radius: 8px; } .mlist .grow { font-size: 14.5px; } .mlist .i-check { color: #fff; visibility: hidden; } .mlist [aria-pressed=true] .i-check { visibility: visible; } .panel > .savebar { bottom: calc((var(--bot) + 24px) * -1); margin: 0 -16px calc((var(--bot) + 24px) * -1); padding: 18px 16px calc(var(--bot) + 20px); background: linear-gradient(transparent, #161617 18px); }
 #app.new { animation: fade .18s ease-out; }
 button, .btn { transition: transform .12s, opacity .12s; } .btn:active:not(:disabled), .card:is(button):active { transform: scale(.98); }
 @media (prefers-reduced-motion: reduce) { *, ::after { animation: none !important; transition: none !important; } }

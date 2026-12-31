@@ -18,6 +18,7 @@ export function render() {
   const { ui, state } = app;
   // Another window may have removed the workout that is open here.
   if (ui.view?.type === 'workout' && !state.sessions.some((s) => s.id === ui.view.id)) ui.view = null;
+  if (ui.view?.type === 'exercise' && !state.exercises[ui.view.id]) ui.view = null;
   // Another window may have switched programs: an open day editor belongs to the old one.
   if (ui.view?.type === 'day' && ui.view.prog !== activeKey(state)) ui.view = null;
   const name = !state ? 'setup' : ui.view?.type ?? ui.tab;

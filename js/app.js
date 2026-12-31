@@ -5,6 +5,7 @@ import { html, icon, closeSheet, confirmYes, clearToast, toast } from './ui.js';
 import { isoDay } from './logic.js';
 import { tick } from './timer.js';
 import { loadPhotos } from './pictures.js';
+import './views/exercise.js';
 import './views/today.js';
 import './views/workout.js';
 import './views/program.js';
@@ -12,7 +13,7 @@ import './views/programs.js';
 import { showHour } from './views/food.js';
 import './views/progress.js';
 import './views/logs.js';
-import { importFile, saveSetting } from './views/settings.js';
+import { importFile, importPictures, saveSetting } from './views/settings.js';
 
 const TABS = [['today', 'Training', 'dumbbell'], ['food', 'Nutrition', 'food'], ['progress', 'Progress', 'progress'], ['more', 'More', 'layers']];
 views.tabs = (name) => {
@@ -46,12 +47,13 @@ document.addEventListener('click', (ev) => {
 document.addEventListener('input', (ev) => {
   const el = ev.target;
   el.removeAttribute('aria-invalid');
-  if (['set', 'note', 'dayName', 'filter'].includes(el.dataset.in)) inputs[el.dataset.in](el);
+  if (['set', 'note', 'dayName', 'filter', 'findMuscle'].includes(el.dataset.in)) inputs[el.dataset.in](el);
 });
 document.addEventListener('change', (ev) => {
   const el = ev.target;
   if (el.dataset.in === 'importFile') importFile(el);
   if (el.dataset.in === 'photo') inputs.photo(el);
+  if (el.dataset.in === 'pictures') importPictures(el);
   if (el.dataset.in === 'foodDate') inputs.foodDate(el);
   if (['setting', 'startDate'].includes(el.dataset.in)) {
     const problem = saveSetting(el);
@@ -67,9 +69,11 @@ document.addEventListener('keydown', (ev) => {
 });
 
 /* ---------- keep the screen on during a workout ---------- */
+/** The open workout, also while an exercise page lies on top of it. */
+const workoutView = () => { const v = app.ui.view?.back?.view ?? app.ui.view; return v?.type === 'workout' ? v : null; };
 let lock = null;
 async function keepAwake() {
-  const want = document.visibilityState === 'visible' && app.ui.view?.type === 'workout' && app.ui.view.id === app.state?.activeId;
+  const want = document.visibilityState === 'visible' && !!app.state?.activeId && workoutView()?.id === app.state.activeId;
   if (want && (!lock || lock.released)) lock = await navigator.wakeLock?.request('screen').catch(() => null);
   else if (!want && lock) { lock.release(); lock = null; }
 }
@@ -96,8 +100,8 @@ window.addEventListener('storage', (ev) => { if (store.isStateKey(ev.key)) refre
 let updating = null;
 /** Offers a new version, but never on top of a workout or another message. */
 function offerUpdate() {
-  if (app.ui.view?.type === 'workout' && document.querySelector('#toast [data-act=update]')) clearToast();
-  if (!updating || document.getElementById('toast').childElementCount || app.ui.view?.type === 'workout') return;
+  if (workoutView() && document.querySelector('#toast [data-act=update]')) clearToast();
+  if (!updating || document.getElementById('toast').childElementCount || workoutView()) return;
   toast('A new version is ready', { act: 'update', label: 'Update', stay: true });
 }
 let asked = false;

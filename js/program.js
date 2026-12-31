@@ -33,6 +33,7 @@ export const EXERCISES = {
   'treadmill-incline': ex('Incline Treadmill Walk', 'none', 0, ['High Handle Sled Push']),
   'arnold-press': ex('Standing DB Arnold Press', 'weight', 5, ['Seated DB Shoulder Press']),
   'incline-row': ex('35° Incline Chest Supported DB Row', 'weight', 5, ['Machine Chest Supported Row']),
+  'trap-raise': ex('35° Incline Chest Supported DB Trap Raise', 'weight', 5, ['DB Rear Delt Fly']),
   plank: ex('Plank', 'none', 0, ['Dead Bug']),
   'calf-raise': ex('Standing Calf Raise', 'weight', 10, ['Leg Press Calf Raise', 'Seated Calf Raise']),
 };
@@ -90,7 +91,7 @@ function buildWeek(w, sled) {
       day('metabolic', 'Metabolic', 'Full body conditioning', 45, () => [
         group(item('db-shoulder-press', times(rounds, 15)), item(pull, times(rounds, 30), sec)),
         group(item('db-row', times(rounds, 15)), item(push, times(rounds, 30), sec)),
-        group(item('arnold-press', times(triRounds, 15)), item('incline-row', times(triRounds, 15)), item('plank', times(triRounds, 30), sec)),
+        group(item('arnold-press', times(triRounds, 15)), item('trap-raise', times(triRounds, 15)), item('plank', times(triRounds, 30), sec)),
         group(item('calf-raise', times(10, 10))),
       ]),
       day('rest2', 'Rest', 'Recover', 0),

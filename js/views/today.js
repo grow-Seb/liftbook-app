@@ -25,10 +25,13 @@ export function seriesList(blocks, exercises, more = null) {
     const many = b.items.length > 1;
     const kind = b.items.length > 2 ? 'triset' : 'superset';
     return html`<section class="series ${many ? kind : ''}"><header><span>${many ? b.items.map((_, n) => `${letter}${n + 1}`).join('/') : letter} series</span>${many && html`<b>${kind}</b>`}</header>
-      ${b.items.map((i, n) => html`<div class="exrow">${more ? html`<button data-act="exercise" data-ex="${i.ex}" aria-label="Picture and details of ${exercises[i.ex].name}">${shot(i.ex)}</button>` : shot(i.ex)}
-        <div class="grow"><b>${many && html`<i>${letter}${n + 1}</i>`}${exercises[i.ex].name}</b>
+      ${b.items.map((i, n) => {
+        const name = html`<b>${many && html`<i>${letter}${n + 1}</i>`}${exercises[i.ex].name}</b>`;
+        return html`<div class="exrow">${more ? html`<button data-act="exercise" data-ex="${i.ex}" aria-label="Picture and details of ${exercises[i.ex].name}">${shot(i.ex)}</button>` : shot(i.ex)}
+        <div class="grow">${more ? html`<button data-act="exercise" data-ex="${i.ex}">${name}</button>` : name}
           <span class="reps">${i.unit === 'sec' ? 'Time' : 'Reps'}: ${i.sets.map((t) => html`<span>${shortTarget(t, i.unit)}</span>`)}</span>
-          ${i.tempo && html`<span class="tempo">Tempo: ${i.tempo}</span>`}${i.gap && html`<small class="gap">${i.gap}</small>`}</div>${more?.(i)}</div>`)}</section>`;
+          ${i.tempo && html`<span class="tempo">Tempo: ${i.tempo}</span>`}${i.gap && html`<small class="gap">${i.gap}</small>`}</div>${more?.(i)}</div>`;
+      })}</section>`;
   });
 }
 
@@ -104,7 +107,7 @@ views.overview = () => {
   return html`${bar}
     <div class="cardhead"><h2>Workout Overview</h2><small>${d.name}</small></div>
     ${dayStats(d)}
-    ${seriesList(d.blocks, state.exercises, (i) => html`<button class="icon" data-act="exercise" data-ex="${i.ex}" aria-label="Notes, history and demo for ${state.exercises[i.ex].name}">${icon('more')}</button>`)}
+    ${seriesList(d.blocks, state.exercises, (i) => html`<button class="icon" data-act="exerciseMore" data-ex="${i.ex}" aria-label="Note and photo for ${state.exercises[i.ex].name}">${icon('more')}</button>`)}
     <div class="savebar">${done && html`<button class="btn quiet" data-act="openSession" data-id="${done.id}">See what you logged</button>`}${startButton(state, week, day, 'Start Workout')}</div>`;
 };
 actions.viewWorkout = () => openView({ type: 'overview', id: 'shown' });

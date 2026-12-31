@@ -8,6 +8,7 @@ const REV = 'liftbook.rev.v2';
 const OLD_KEY = 'liftbook.state';
 const OLD_REV = 'liftbook.rev';
 const UNDO = 'liftbook.before-import';
+const BEFORE_FIX = 'liftbook.before-trap-raise';
 const DB = 'liftbook';
 let dbPromise = null;
 
@@ -34,11 +35,11 @@ async function dbGet(key) {
     req.onerror = () => reject(req.error);
   });
 }
-async function dbPut(raw) {
+async function dbPut(raw, key = KEY) {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction('kv', 'readwrite', { durability: 'strict' });
-    tx.objectStore('kv').put(raw, KEY);
+    tx.objectStore('kv').put(raw, key);
     tx.oncomplete = resolve;
     tx.onerror = tx.onabort = () => reject(tx.error);
   });
@@ -70,10 +71,16 @@ async function read(key, revKey) {
   const state = pickNewest([local, fromDb]);
   const rev = savedRev(revKey);
   const stale = state && failed && rev > state.rev;
-  if (state && !stale) return { state };
+  if (state && !stale) { keepBeforeFix([local, fromDb], state.rev); return { state }; }
   if (local || fromDb || (failed && (rev || key === OLD_KEY))) return { problem: true, raw: local || fromDb };
   return { state: null };
 }
+/** Opening corrects one exercise in the plan (see fixTrapRaise), so the data as it was is kept beside it. */
+function keepBeforeFix(copies, rev) {
+  const raw = copies.find((c) => { try { const s = JSON.parse(c); return s.rev === rev && !s.settings.trapRaise; } catch { return false; } });
+  if (raw) dbPut(raw, BEFORE_FIX).catch(() => { /* the plan is corrected all the same: nothing logged changes */ });
+}
+export const readBeforeFix = () => dbGet(BEFORE_FIX).catch(() => null);
 /** The untouched data from before the saved format changed. */
 export async function readBefore() {
   let local = null;

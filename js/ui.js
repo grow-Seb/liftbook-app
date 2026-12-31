@@ -14,6 +14,7 @@ const PATHS = {
   check: 'M5 12.5l4.5 4.5L19 7.5', back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', down: 'M5 9l7 7 7-7', plus: 'M12 5v14M5 12h14',
   minus: 'M5 12h14', up: 'M12 19V5M6 11l6-6 6 6', drop: 'M12 5v14M6 13l6 6 6-6', play: 'M8 5.5v13l10.5-6.5z',
   more: 'M5 12h.01M12 12h.01M19 12h.01', close: 'M6 6l12 12M18 6L6 18', trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
+  chart: 'M4 4v16h16M8 14l3.500-4 3 2.500L20 6', filter: 'M4 7h16M7 12h10M10 17h4',
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.700l1-1', moon: 'M19 14.500A8 8 0 0 1 9.500 5a7.500 7.500 0 1 0 9.500 9.500z',
 };
 /** Filled icons, drawn with a thin outline in the same colour so the corners stay round. */

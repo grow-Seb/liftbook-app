@@ -4,6 +4,7 @@ import { html, icon, confirmSheet, openSheet, closeSheet, field, fieldError, toa
 import * as L from '../logic.js';
 import * as store from '../store.js';
 import { putWeight } from './progress.js';
+import { addTemporary, removeTemporary, temporaryCount } from '../pictures.js';
 
 const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const isPhone = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -76,7 +77,7 @@ views.more = () => {
     <div class="who"><span class="logo">${icon('dumbbell')}</span><div class="grow"><small>Everything stays on this phone</small><b>Liftbook</b></div></div>
     <h4>Training</h4><div class="card list tight">${moreRow('programs', 'list', 'All programs')}${moreRow('settings', 'schedule', 'Program settings', program.name, 'program')}${moreRow('settings', 'bell', 'Rest timer', `${s.restMain} / ${s.restOther} sec`, 'timer')}${moreRow('calendar', 'calendar', 'Calendar')}</div>
     <h4>Nutrition</h4><div class="card list tight">${moreRow('nutrition', 'target', 'Daily targets', `${L.fmt(s.targets.cal)} cal`)}</div>
-    <h4>Your data</h4><div class="card list tight">${moreRow('settings', 'save', 'Backup', s.lastBackup ? L.formatDay(s.lastBackup, { month: 'short', day: 'numeric' }) : 'No backup yet', 'backup')}</div>
+    <h4>Your data</h4><div class="card list tight">${moreRow('settings', 'save', 'Backup', s.lastBackup ? L.formatDay(s.lastBackup, { month: 'short', day: 'numeric' }) : 'No backup yet', 'backup')}${moreRow('settings', 'dumbbell', 'Exercise pictures', temporaryCount() ? `${temporaryCount()} temporary` : '', 'pictures')}</div>
     <p class="credit"><span>Exercise drawings by <a href="https://github.com/everkinetic/data" target="_blank" rel="noopener noreferrer">Everkinetic</a>, changed to white lines</span><a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a></p>`;
 };
 actions.settings = (el) => openView({ type: 'settings', id: el.dataset.part, part: el.dataset.part });
@@ -95,11 +96,19 @@ const PARTS = {
     return html`<div class="card"><div class="two">${numField('restMain', 'Main lifts (sec)', s.restMain)}${numField('restOther', 'Everything else (sec)', s.restOther)}</div>
       <label class="switch"><span>Sound when rest ends<small>Only while Liftbook is open on screen</small></span><input type="checkbox" data-act="toggleSound" ${s.sound ? 'checked' : ''}></label></div>`;
   }],
+  pictures: ['Exercise pictures', () => {
+    const n = temporaryCount();
+    return html`<p class="muted">Temporary pictures stay on this phone only. They are not in the app’s public files or in your backup. Your own photo always replaces one.</p>
+      <div class="card"><div class="row"><span class="grow"><b>Temporary pictures</b><small>${n ? 'On this phone' : 'None on this phone'}</small></span><b>${n}</b></div></div>
+      <label class="btn ${n ? 'quiet' : ''} file">Add from a file<input type="file" accept=".json,application/json" data-in="pictures"></label>
+      ${n > 0 && html`<button class="btn danger" data-act="removePictures">Remove all temporary pictures</button>`}`;
+  }],
   backup: ['Backup', () => {
     const { settings: s } = app.state;
-    return html`<p class="muted">Your data is only on this phone. Deleting the app deletes it, so save a copy to Files or iCloud Drive every week. Exercise photos you added are not in the backup. ${s.lastBackup ? `Last backup: ${L.formatDay(s.lastBackup)}.` : 'No backup yet.'}</p>
+    return html`<p class="muted">Your data is only on this phone. Deleting the app deletes it, so save a copy to Files or iCloud Drive every week. Exercise pictures are not in the backup. ${s.lastBackup ? `Last backup: ${L.formatDay(s.lastBackup)}.` : 'No backup yet.'}</p>
       <button class="btn" data-act="exportBackup">Export a backup</button>${importButton}
       ${store.readUndo() && html`<button class="btn quiet" data-act="undoImport">Undo last import</button>`}
+      ${s.trapRaise === 'fixed' && html`<button class="btn quiet" data-act="exportBeforeFix">Save the copy from before the Day 6 correction</button>`}
       ${s.upgraded && html`<button class="btn quiet" data-act="exportBefore">Save the copy from before the programs update</button>`}`;
   }],
 };
@@ -141,6 +150,22 @@ actions.doRestart = () => {
   go('today');
 };
 
+/* ---------- temporary pictures ---------- */
+const onPictures = () => app.ui.view?.type === 'settings' && app.ui.view.part === 'pictures';
+export async function importPictures(input) {
+  const [file] = input.files;
+  if (!file) return;
+  try {
+    const n = await addTemporary(await file.text());
+    toast(`${n} pictures added`);
+  } catch { toast('Those pictures could not be added. Nothing was changed.'); }
+  if (onPictures()) render();
+}
+actions.removePictures = () => confirmSheet({ title: 'Remove temporary pictures?', body: `This removes all ${temporaryCount()} from this phone. Your own photos and your workouts stay.`, yes: 'Remove them', danger: true }, async () => {
+  try { await removeTemporary(); toast('Temporary pictures removed'); } catch { toast('They could not be removed. Try again.'); }
+  if (onPictures()) render();
+});
+
 /* ---------- backup ---------- */
 /** Hands a file to the share sheet, or downloads it. → false if it was not saved. */
 async function saveFile(name, text) {
@@ -158,6 +183,11 @@ async function saveFile(name, text) {
   }
   return true;
 }
+actions.exportBeforeFix = async () => {
+  const raw = await store.readBeforeFix();
+  if (!raw) return toast('That copy is no longer on this phone');
+  if (await saveFile('liftbook-before-day-6-correction.json', raw)) toast('Copy exported');
+};
 actions.exportBefore = async () => {
   const raw = await store.readBefore();
   if (!raw) return toast('That copy is no longer on this phone');

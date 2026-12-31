@@ -75,7 +75,7 @@ export function freshState({ startDate, sled = false, targets = DEFAULT_TARGETS 
   const { program, exercises } = build('amplify', 'advanced', sled);
   return {
     app: 'liftbook', v: STATE_VERSION, rev: 0,
-    settings: { startDate, sled, run: 1, restMain: 90, restOther: 60, sound: true, lastBackup: null,
+    settings: { startDate, sled, run: 1, trapRaise: true, restMain: 90, restOther: 60, sound: true, lastBackup: null,
       targets: { ...targets } },
     program,
     /** Programs that were switched away from, by key. Each keeps its own edits and place. */
@@ -282,6 +282,20 @@ export function bestLifts(state) {
   }
   return [...best.values()].sort((a, b) => b.w - a.w || b.r - a.r);
 }
+/** The owner's best at one exercise, for the records sheet: [label, value, date]. */
+export function records(state, exId) {
+  const all = state.sessions.flatMap((s) => dayItems(s.blocks).filter((i) => i.ex === exId)
+    .flatMap((i) => doneSets(i).map((x) => ({ w: num(x.w) ?? 0, r: num(x.r) ?? 0, sec: i.unit === 'sec', date: s.date })))).filter((x) => x.r > 0);
+  const top = (list, score) => list.reduce((best, x) => (!best || score(x) > score(best) ? x : best), null);
+  const show = (x) => (x.w ? `${fmt(x.w)} lb × ${x.r}` : `${x.r} reps`);
+  const reps = all.filter((x) => !x.sec);
+  const heavy = top(reps.filter((x) => x.w), (x) => x.w * 1000 + x.r);
+  const most = top(reps, (x) => x.r * 10000 + x.w);
+  const volume = top(reps.filter((x) => x.w), (x) => x.w * x.r);
+  const long = top(all.filter((x) => x.sec), (x) => x.r);
+  return [heavy && ['Heaviest set', show(heavy), heavy.date], most && ['Most reps', show(most), most.date],
+    volume && ['Most weight moved in a set', `${fmt(volume.w * volume.r)} lb`, volume.date], long && ['Longest set', `${long.r} sec`, long.date]].filter(Boolean);
+}
 export const sumFood = (entries) => entries.reduce(
   (t, e) => ({ cal: t.cal + e.cal, p: t.p + e.p, c: t.c + e.c, f: t.f + e.f }), { cal: 0, p: 0, c: 0, f: 0 });
 
@@ -300,13 +314,31 @@ function fromV1(s) {
   s.settings.upgraded = true;
   return Object.assign(s, { v: 2, paused: {} });
 }
+/**
+ * AMPLIFY's Metabolic day first had a row where the owner's program has a trap raise (the name was cut off in the notes).
+ * Corrects the plan once. Workouts already logged keep what they say.
+ */
+function fixTrapRaise(s) {
+  if (!isObj(s?.settings) || s.settings.trapRaise) return s;
+  s.settings.trapRaise = true;
+  for (const p of [s.program, ...Object.values(s.paused).map((x) => x.program)]) {
+    if (p.id !== 'amplify') continue;
+    for (const w of p.weeks) for (const d of w.days) for (const i of dayItems(d.blocks)) {
+      if (i.ex !== 'incline-row' || i.key !== 'metabolic-6') continue;
+      i.ex = 'trap-raise';
+      s.settings.trapRaise = 'fixed';
+      s.exercises['trap-raise'] ??= clone(EXERCISES['trap-raise']);
+    }
+  }
+  return s;
+}
 /** Reads saved text from this version or an older one. Throws when it can't be used. */
 export function readState(raw) {
   const s = JSON.parse(raw);
-  if (s?.app !== 'liftbook' || s.v !== 1) return checkState(s);
+  if (s?.app !== 'liftbook' || s.v !== 1) return fixTrapRaise(checkState(s));
   let next;
   try { next = fromV1(s); } catch { must(false, 'it is damaged'); }
-  return checkState(next);
+  return fixTrapRaise(checkState(next));
 }
 
 /** Checks a whole saved state so a damaged or unrelated file can never replace good data. Returns it. */

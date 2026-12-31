@@ -28,7 +28,7 @@ const amplify = {
     'Week 2, Push, Pull and Legs: the last exercise was not opened. It is assumed to match weeks 1 and 3.',
     'Sled and plank sets say 30 with no unit. Seconds are used here.',
     'Calf raises on Metabolic day: the set list was cut off. Ten sets comes from the set total for the day.',
-    'The ends of four long names were cut off and filled in, such as “35° Incline Chest Supported DB Row”.'] } },
+    'The ends of four long names were cut off and filled in, such as “35° Incline Chest Supported DB Trap Raise”.'] } },
 };
 export const PROGRAMS = [amplify, shift, elevate, open, ppl, bro, powerbuilding, jacklete];
 

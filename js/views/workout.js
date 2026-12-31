@@ -3,8 +3,9 @@ import { app, actions, commit, go, inputs, openView, views } from '../core.js';
 import { html, icon, openSheet, closeSheet, confirmSheet, toast, field, fieldError } from '../ui.js';
 import * as L from '../logic.js';
 import { TIPS } from '../program.js';
-import { addPhoto, bigPicture, hasPhoto, removePhoto, shot } from '../pictures.js';
+import { shot } from '../pictures.js';
 import { unlockSound } from '../timer.js';
+import { demoUrl } from './exercise.js';
 
 const session = (st = app.state) => st.sessions.find((s) => s.id === app.ui.view.id);
 const at = (el, st) => {
@@ -13,7 +14,6 @@ const at = (el, st) => {
   return { block, item: block.items[n], set: block.items[n].sets[i], i: +i };
 };
 const lastFor = (s, item) => L.lastTime(app.state, item.ex, s.startedAt, s.id, L.nthOf(s.blocks, item));
-const demoUrl = (name) => `https://www.youtube.com/results?search_query=${encodeURIComponent(`${name} exercise form`)}`;
 
 const weightHint = (hint, load) => hint.w || (load === 'body' ? '+0' : 'lb');
 
@@ -43,7 +43,7 @@ function exerciseBlock(s, item, b, n) {
     <div class="exhead"><button data-act="exercise" data-ex="${item.ex}" data-b="${b}" data-n="${n}" aria-label="Picture and details of ${e.name}">${shot(item.ex, 'small')}</button><button class="grow name" data-act="exercise" data-ex="${item.ex}" data-b="${b}" data-n="${n}"><b>${e.name}</b>
         <small>${L.describeTargets(item.sets.map((x) => x.t), item.unit)}${item.tempo && ` · Tempo ${item.tempo}`}</small></button>
       <a class="round" href="${demoUrl(e.name)}" target="_blank" rel="noopener noreferrer" aria-label="Find a demo of ${e.name} on YouTube">${icon('play')}</a>
-      <button class="round" data-act="exercise" data-ex="${item.ex}" data-b="${b}" data-n="${n}" aria-label="Notes, history and swap for ${e.name}">${icon('more')}</button></div>
+      <button class="round" data-act="exerciseMore" data-ex="${item.ex}" data-b="${b}" data-n="${n}" aria-label="Note, photo and swap for ${e.name}">${icon('more')}</button></div>
     ${item.gap && html`<p class="gap">${item.gap}</p>`}
     ${TIPS[item.ex] && html`<p class="safety">${TIPS[item.ex]}</p>`}
     ${e.note && html`<p class="usernote">${e.note}</p>`}
@@ -192,36 +192,7 @@ actions.deleteSession = () => {
   confirmSheet({ title: 'Delete this workout?', body: `${s.name}, ${L.formatDay(s.date)}, and every set in it. It can't be undone.`, yes: 'Delete', danger: true }, () => remove(s.id));
 };
 
-/* ---------- exercise sheet: demo, note, history, swap ---------- */
-actions.exercise = (el) => {
-  const { ex, b, n } = el.dataset;
-  const e = app.state.exercises[ex];
-  const past = app.state.sessions.flatMap((s) => L.dayItems(s.blocks).filter((i) => i.ex === ex && i.sets.some((x) => x.done)).map((i) => ({ s, i })))
-    .sort((a, z) => z.s.startedAt - a.s.startedAt).slice(0, 6);
-  const place = html`data-ex="${ex}" ${b !== undefined && html`data-b="${b}" data-n="${n}"`}`;
-  openSheet(e.name, html`${bigPicture(ex, e.name)}
-    <div class="pair"><label class="btn quiet file">${hasPhoto(ex) ? 'Change photo' : 'Add my own photo'}<input type="file" accept="image/*" data-in="photo" ${place}></label>
-      ${hasPhoto(ex) && html`<button class="btn quiet" data-act="removePhoto" ${place}>Remove photo</button>`}</div>
-    <a class="btn quiet" href="${demoUrl(e.name)}" target="_blank" rel="noopener noreferrer">${icon('play')} Find a demo on YouTube</a>
-    <label>Your note<textarea data-in="note" data-ex="${ex}" rows="2" maxlength="500" placeholder="Seat height, grip, how it felt">${e.note}</textarea></label>
-    ${b !== undefined && html`<button class="btn quiet" data-act="swapSheet" data-b="${b}" data-n="${n}">Swap exercise</button>`}
-    <h3>History</h3>
-    ${past.length ? past.map(({ s, i }) => html`<div class="hist"><b>${L.formatDay(s.date)}</b><span>${L.doneSets(i).map((x) => (x.w ? `${x.w}×${x.r}` : x.r)).join(', ')}</span></div>`) : html`<p class="muted">Your sets will show here after you log them.</p>`}`);
-};
-/** A photo was picked or removed: show it on the open sheet too. */
-async function changePhoto(el, work, problem) {
-  try { await work(); } catch { return toast(problem); }
-  // The sheet may have been closed, or another one opened, while the photo was being saved.
-  if (el.isConnected) actions.exercise(el);
-}
-inputs.photo = (el) => {
-  const [file] = el.files;
-  el.value = ''; // so the same photo can be picked again after a problem
-  if (file) changePhoto(el, () => addPhoto(el.dataset.ex, file), 'That photo could not be saved. Try another one.');
-};
-actions.removePhoto = (el) => changePhoto(el, () => removePhoto(el.dataset.ex), 'The photo could not be removed. Try again.');
-inputs.note = (el) => commit((st) => { st.exercises[el.dataset.ex].note = el.value; }, false);
-
+/* ---------- swap ---------- */
 actions.swapSheet = (el) => {
   const { b, n } = el.dataset;
   const { item } = at(el);
